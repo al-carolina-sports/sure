@@ -20,7 +20,8 @@ class Trade::CreateForm
   SUPPORTED_TYPES = (ACTIVITY_LABELS.keys + TRANSFER_TYPES).freeze
 
   attr_accessor :account, :date, :amount, :currency, :qty,
-                :price, :fee, :ticker, :manual_ticker, :type, :transfer_account_id
+                :price, :fee, :ticker, :manual_ticker, :type, :transfer_account_id,
+                :resolved_security, :notes, :external_id, :source, :skip_sync
 
   # Either creates a trade, transaction, or transfer based on type
   # Returns the model, regardless of success or failure
@@ -40,8 +41,11 @@ class Trade::CreateForm
   end
 
   private
-    # Users can either look up a ticker from a provider or enter a manual, "offline" ticker (that we won't fetch prices for)
+    # Users can either look up a ticker from a provider or enter a manual, "offline" ticker (that we won't fetch prices for).
+    # Callers that already resolved the security (the MCP tools) pass it in, so this does not search again.
     def security
+      return resolved_security if resolved_security.present?
+
       parsed = ticker.present? ? Security.parse_combobox_id(ticker) : { ticker: manual_ticker }
       return nil if parsed[:ticker].blank?
 
@@ -53,7 +57,7 @@ class Trade::CreateForm
     end
 
     def ticker_present?
-      ticker.present? || manual_ticker.present?
+      resolved_security.present? || ticker.present? || manual_ticker.present?
     end
 
     def create_trade
@@ -83,10 +87,11 @@ class Trade::CreateForm
           investment_activity_label: label
         )
       )
+      stamp_entry!(trade_entry)
 
       if trade_entry.save
         trade_entry.lock_saved_attributes!
-        account.sync_later
+        account.sync_later unless skip_sync
       end
 
       trade_entry
@@ -143,13 +148,24 @@ class Trade::CreateForm
           investment_activity_label: label
         )
       )
+      stamp_entry!(entry)
 
       if entry.save
         entry.lock_saved_attributes!
-        account.sync_later
+        account.sync_later unless skip_sync
       end
 
       entry
+    end
+
+    # Notes and the idempotency key are optional. The web form and the API leave
+    # them blank; MCP sets them so a retried import does not book the trade twice.
+    def stamp_entry!(entry)
+      entry.notes = notes if notes.present?
+      return if external_id.blank?
+
+      entry.external_id = external_id.to_s
+      entry.source = source.to_s.strip.presence || "mcp"
     end
 
     def sell_side_trade?

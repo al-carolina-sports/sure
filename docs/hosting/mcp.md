@@ -143,6 +143,9 @@ At the time of writing, `tools/list` includes:
 | `get_recurring_transactions` | Detected and manual recurring transactions (subscriptions, bills, salaries) with expected dates and per-currency totals |
 | `get_accounts` | Accounts with ids and current balances; pass `include_balance_series: true` for a period-bounded history series |
 | `get_holdings` | Query investment holdings |
+| `record_trade` | Record a buy, sell, dividend reinvestment, cash dividend, or share transfer on an investment account. Resolves the ticker or creates an offline security. Manual accounts recalculate holdings and balance immediately |
+| `reconcile_holding` | Set a manual investment account's share count (and optional per-share cost and price) as of a date by booking the difference as a buy or sell. Quantity 0 closes the position |
+| `delete_holding` | Remove a manual account's position in one security, including that security's trades, then recalculate holdings and balance |
 | `get_balance_sheet` | Net worth, assets and liabilities with a configurable history period and interval |
 | `get_income_statement` | Income and expenses for a period, with optional monthly series, prior-period comparison and account filtering |
 | `get_budget` | Budget summary for a month, with optional prior months |
